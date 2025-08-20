@@ -4,16 +4,19 @@
         "target": "ESNext",
         "lib": ["ESNext"],
         "moduleResolution": "node",
-        "strict": false,
-        "types": ["@jackmacwindows/lua-types/cc-5.2", "@jackmacwindows/craftos-types", "@jackmacwindows/cc-types"]
+        "strict": true,
+        "types": ["@jackmacwindows/lua-types/cc-5.2", "@jackmacwindows/craftos-types", "@jackmacwindows/cc-types"],
+        "outDir": "lua",
+        "paths": {
+            "libs/*": ["./ts/libs/*"],
+            "scripts/*": ["./ts/scripts/*"]
+        }
     },
     "tstl": {
         "luaTarget": "CC-5.2",
-        "luaLibImport": "inline",
-        "luaBundle": "main.lua",
-        "luaBundleEntry": "main.ts"
+        "luaLibImport": "require"
     },
     "include": [
-        "./*.ts"
+        "ts/**/*"
     ]
 }

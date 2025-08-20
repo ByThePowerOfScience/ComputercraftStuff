@@ -1,3 +1,5 @@
+// noinspection JSUnusedGlobalSymbols,ES6ConvertVarToLetConst
+
 /** @noSelfInFile **/
 
 // Latest CC version: 1.109.3

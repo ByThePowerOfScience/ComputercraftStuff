@@ -283,7 +283,7 @@ class SpeakerAudioEmptyEvent implements IEvent {
     public get_args() {return [this.side];}
     public static init(args: any[]): IEvent | null {
         if (!(typeof args[0] === "string") || (args[0] as string) != "speaker_audio_empty") return null;
-        let ev: SpeakerAudioEmptyEvent;
+        let ev = new SpeakerAudioEmptyEvent();
         ev.side = args[1] as string;
         return ev;
     }
@@ -295,7 +295,7 @@ class ComputerCommandEvent implements IEvent {
     public get_args() {return this.args;}
     public static init(args: any[]): IEvent | null {
         if (!(typeof args[0] === "string") || (args[0] as string) != "computer_command") return null;
-        let ev: ComputerCommandEvent;
+        let ev = new ComputerCommandEvent();
         ev.args = args.slice(1);
         return ev;
     }
