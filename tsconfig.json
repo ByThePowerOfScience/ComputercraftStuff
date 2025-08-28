@@ -7,14 +7,20 @@
         "strict": true,
         "types": ["@jackmacwindows/lua-types/cc-5.2", "@jackmacwindows/craftos-types", "@jackmacwindows/cc-types"],
         "outDir": "lua",
-        "paths": {
-            "libs/*": ["./ts/libs/*"],
-            "scripts/*": ["./ts/scripts/*"]
-        }
+//        "paths": {
+//            "libs/*": [
+//                "./libs/*"
+//            ],
+//            "scripts/*": [
+//                "./ts/scripts/*"
+//            ]
+//        },
+        "baseUrl": "./ts/"
     },
     "tstl": {
         "luaTarget": "CC-5.2",
-        "luaLibImport": "require"
+        "luaLibImport": "require",
+        "noImplicitSelf": true
     },
     "include": [
         "ts/**/*"

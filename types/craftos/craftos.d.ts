@@ -387,14 +387,14 @@ declare namespace parallel {
 interface IPeripheral {}
 
 /** @noSelf */
-declare class CommandPeripheral implements IPeripheral {
+declare interface CommandPeripheral extends IPeripheral {
     getCommand(): string;
     setCommand(command: string): void;
     runCommand(): LuaMultiReturn<[boolean, string | undefined]>;
 }
 
 /** @noSelf */
-declare class ComputerPeripheral implements IPeripheral {
+declare interface ComputerPeripheral extends IPeripheral {
     turnOn(): void;
     shutdown(): void;
     reboot(): void;
@@ -404,7 +404,7 @@ declare class ComputerPeripheral implements IPeripheral {
 }
 
 /** @noSelf */
-declare class DrivePeripheral implements IPeripheral {
+declare interface DrivePeripheral extends IPeripheral {
     isDiskPresent(): boolean;
     getDiskLabel(): string;
     setDiskLabel(label?: string | undefined): void;
@@ -419,7 +419,7 @@ declare class DrivePeripheral implements IPeripheral {
 }
 
 /** @noSelf */
-declare class ModemPeripheral implements IPeripheral {
+declare interface ModemPeripheral extends IPeripheral {
     open(channel: number): void;
     isOpen(channel: number): boolean;
     close(channel: number): void;
@@ -429,7 +429,7 @@ declare class ModemPeripheral implements IPeripheral {
 }
 
 /** @noSelf */
-declare class WiredModemPeripheral extends ModemPeripheral {
+declare interface WiredModemPeripheral extends ModemPeripheral {
     getNamesRemote(): string[];
     isPresentRemote(name: string): boolean;
     getTypeRemote(name: string): string;
@@ -439,7 +439,7 @@ declare class WiredModemPeripheral extends ModemPeripheral {
 }
 
 /** @noSelf */
-declare class MonitorPeripheral implements IPeripheral, ITerminal {
+declare interface MonitorPeripheral extends IPeripheral, ITerminal {
     write(text: string): void;
     blit(text: string, textColors: string, backgroundColors: string): void;
     clear(): void;
@@ -478,7 +478,7 @@ declare class MonitorPeripheral implements IPeripheral, ITerminal {
 }
 
 /** @noSelf */
-declare class PrinterPeripheral implements IPeripheral {
+declare interface PrinterPeripheral extends IPeripheral {
     write(...args: (string | number)[]): void;
     getCursorPos(): LuaMultiReturn<[number, number]>;
     setCursorPos(x: number, y: number): void;
@@ -530,7 +530,7 @@ declare type ItemDetail = SlotDetail & {
 }
 
 /** @noSelf */
-declare class InventoryPeripheral implements IPeripheral {
+declare interface InventoryPeripheral extends IPeripheral {
     size(): number;
     list(): {[index: number]: SlotDetail};
     getItemDetail(slot: number): ItemDetail|undefined;
