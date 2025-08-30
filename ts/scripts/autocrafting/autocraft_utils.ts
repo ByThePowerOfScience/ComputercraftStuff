@@ -1,7 +1,9 @@
-export function loadJson(path: string): object | undefined {
-    const [file] = io.open(path, "r")
+import {CraftingRecipe} from "./autocraft_types";
+
+export function loadJson(path: string): any | undefined {
+    const [file, errorMsg] = io.open(path, "r")
     if (!file)
-        return
+        throw "Unable to read file: " + errorMsg
     const data = file.read("*a")
     if (!data)
         return
@@ -10,3 +12,46 @@ export function loadJson(path: string): object | undefined {
     return readJson
 }
 
+export function sanitizeFileName(fileName: string): string {
+    return fileName.replaceAll(":", "$")
+}
+
+export function getRecipeJsonPath(itemName: string): string {
+    itemName = sanitizeFileName(itemName)
+    return `/disk/recipes/${itemName}.json`
+}
+
+export function findRecipe(itemName: string): CraftingRecipe | undefined {
+    const filePath  = getRecipeJsonPath(itemName)
+    if (!fs.exists(filePath))
+        return
+    return loadJson(filePath) as CraftingRecipe | undefined
+}
+
+export function findRecipeOrThrow(itemName: string): CraftingRecipe {
+    const tmp = findRecipe(itemName)
+    if (!tmp)
+        throw `No recipe found for '${itemName}'.`
+    return tmp
+}
+
+/**
+ *
+ * @return the path this recipe was written to
+ */
+export function writeRecipeToFile(recipe: CraftingRecipe, force: boolean = false): string | never {
+    const path = getRecipeJsonPath(recipe.output.name)
+    if (!force && fs.exists(path)) {
+        throw "File already exists: " + path
+    }
+    const [file, errormsg] = io.open(path, "w")
+    if (!file)
+        throw "Problem writing to file: " + errormsg
+    
+    const jsontxt = textutils.serializeJSON(recipe)
+    const [tmp, err] = file.write(jsontxt)
+    if (!tmp)
+        throw err
+    file.close()
+    return path
+}

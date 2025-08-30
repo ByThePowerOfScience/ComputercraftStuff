@@ -506,7 +506,7 @@ declare class EnergyStoragePeripheral implements IPeripheral {
 
 /** @noSelf */
 declare class FluidStoragePeripheral implements IPeripheral {
-    tanks(): {[index: number]: {name: string, amount: number}};
+    tanks(): {[index: LuaIndex]: {name: string, amount: number}};
     pushFluid(to: string, limit?: number, name?: string): number;
     pullFluid(from: string, limit?: number, name?: string): number;
 }
@@ -529,14 +529,19 @@ declare type ItemDetail = SlotDetail & {
     unbreakable?: boolean;
 }
 
+/**
+ * 1-indexed value
+ */
+declare type LuaIndex = number
+
 /** @noSelf */
 declare interface InventoryPeripheral extends IPeripheral {
     size(): number;
-    list(): {[index: number]: SlotDetail};
-    getItemDetail(slot: number): ItemDetail|undefined;
-    getItemLimit(slot: number): number;
-    pushItems(to: string, slot: number, limit?: number, toSlot?: number): number;
-    pullItems(from: string, slot: number, limit?: number, fromSlot?: number): number;
+    list(): {[index: LuaIndex]: SlotDetail};
+    getItemDetail(slot: LuaIndex): ItemDetail|undefined;
+    getItemLimit(slot: LuaIndex): number;
+    pushItems(to: LuaIndex, slot: LuaIndex, limit?: number, toSlot?: LuaIndex): number;
+    pullItems(from: LuaIndex, slot: LuaIndex, limit?: number, fromSlot?: LuaIndex): number;
 }
 /** @noSelf **/
 declare namespace peripheral {
@@ -626,8 +631,8 @@ declare namespace shell {
     function switchTab(id: number): void;
     function complete(prefix: string): string[];
     function completeProgram(prefix: string): string[];
-    function setCompletionFunction(path: string, completion: (shell: LuaTable|Object, index: number, partial: string, previous: string[]) => string[]): void;
-    function getCompletionInfo(): {fnComplete: (shell: LuaTable|Object, index: number, partial: string, previous: string[]) => string[]}[];
+    function setCompletionFunction(path: string, completion: (shell: LuaTable|Object, index: LuaIndex, partial: string, previous: string[]) => string[]): void;
+    function getCompletionInfo(): {fnComplete: (shell: LuaTable|Object, index: LuaIndex, partial: string, previous: string[]) => string[]}[];
 }
 /** @noSelf */
 interface ITerminal {
@@ -756,14 +761,14 @@ declare namespace turtle {
   function down(): LuaMultiReturn<[boolean, string | undefined]>;
   function turnLeft(): LuaMultiReturn<[boolean, string | undefined]>;
   function turnRight(): LuaMultiReturn<[boolean, string | undefined]>;
-  function select(slotNum: number): true;
+  function select(slotNum: LuaIndex): true;
   function getSelectedSlot(): number;
 
-  function getItemCount(slotNum?: number): number;
+  function getItemCount(slotNum?: LuaIndex): number;
 
-  function getItemSpace(slotNum?: number): number;
+  function getItemSpace(slotNum?: LuaIndex): number;
 
-  function getItemDetail(slotNum?: number, detailed?: boolean): LuaTable | Object | undefined;
+  function getItemDetail(slotNum?: LuaIndex, detailed?: boolean): LuaTable | Object | undefined;
 
   function equipLeft(): LuaMultiReturn<[true, undefined] | [false, string]>;
   function equipRight(): LuaMultiReturn<[true, undefined] | [false, string]>;

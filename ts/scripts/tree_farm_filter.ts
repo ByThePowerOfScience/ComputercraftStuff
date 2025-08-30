@@ -1,4 +1,4 @@
-import {getInventory} from "libs/itemlib";
+import {getInventory} from "../libs/itemlib";
 
 
 export function filterItem(inputFace: string, outputFace: string, itemName: string, delay: number = 300) {

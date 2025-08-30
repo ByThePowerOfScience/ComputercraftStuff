@@ -1,7 +1,25 @@
 import {createGotoStatement} from "@jackmacwindows/typescript-to-lua";
+import {tableToString} from "./generalutils";
 
 export function getInventory(side: string): InventoryPeripheral | undefined {
     return peripheral.wrap(side) as (InventoryPeripheral | undefined)
+}
+
+export function getInventoryOrThrow(side: string): InventoryPeripheral | never {
+    const it = peripheral.wrap(side)
+    if (!it || !isInventoryPeripheral(it)) {
+        throw "Invalid inventory: '" + side + "'"
+    }
+    return it
+}
+
+export function isInventoryPeripheral(it: IPeripheral): it is InventoryPeripheral {
+    const types = peripheral.getType(it)
+    for (let it of types) {
+        if (it === "inventory")
+            return true
+    }
+    return false
 }
 
 export function countItem(peripheral: InventoryPeripheral, itemName: string): number {
@@ -40,8 +58,10 @@ export function findFirstIndexOfItem(inv: InventoryPeripheral, itemName: string)
  * @param to The slot number in this inventory to move the item to.
  * @return number of items successfully moved
  */
-export function moveItem(inventory: InventoryPeripheral, from: number, to: number): number {
-    return inventory.pushItems(peripheral.getName(inventory), from, undefined, to)
+export function moveItemWithinInventory(inventory: InventoryPeripheral, from: number, to: number): number {
+    const invName = peripheral.getName(inventory);
+    print(`Moving item in ${invName} from ${from} to ${to}.`)
+    return inventory.pushItems(invName, from, undefined, to)
 }
 
 export function isSlotEmpty(invList: {[idx: number] : SlotDetail}, slot: number): boolean {
@@ -71,7 +91,7 @@ export function moveItemStackOutOfSlot(inventory: InventoryPeripheral, targetSlo
         }
         
         if (currentItem.name == targetItem.name) {
-            const amtMoved = moveItem(inventory, targetSlot, currentSlot)
+            const amtMoved = moveItemWithinInventory(inventory, targetSlot, currentSlot)
             if (amtMoved > 0) {
                 // check if there's still stuff left over
                 if (!isSlotEmpty(list, targetSlot))
@@ -85,7 +105,7 @@ export function moveItemStackOutOfSlot(inventory: InventoryPeripheral, targetSlo
     // if no slot available to merge, move to empty slot
     const emptySlot = findFirstEmptySlot(inventory)
     if (emptySlot) {
-        moveItem(inventory, targetSlot, emptySlot)
+        moveItemWithinInventory(inventory, targetSlot, emptySlot)
         return !list[targetSlot]
     } else {
         return false
@@ -107,6 +127,9 @@ export function findFirstEmptySlot(inventory: InventoryPeripheral): number | nul
     return null
 }
 
+
+type LuaIndex = number
+
 /**
  * Does two things:
  * 1. Moves the itemstack currently in slot 1 out of slot 1, either merging it into the first available valid slot or into the first available empty slot
@@ -116,40 +139,29 @@ export function findFirstEmptySlot(inventory: InventoryPeripheral): number | nul
  * @param targetSlot the slot the item to be moved to slot 1 is currently in
  * @return True if operation was successful, false if operation was unsuccessful, and null if the item can't be moved to slot 1 at all
  */
-export function moveItemStackToSlotOne(inventory: InventoryPeripheral, targetSlot: number): boolean | null {
+export function moveItemStackToSlotOne(inventory: InventoryPeripheral, targetSlot: LuaIndex): LuaMultiReturn<[boolean] | [undefined, string]> {
     if (targetSlot == 1)
-        return true
+        return $multi(true)
     
-    const list = inventory.list()
-    if (!list[1]) {
-        return moveItem(inventory, targetSlot, 1) > 0
+    let list = inventory.list()
+    
+    if (list[1]) {
+        const couldMove = moveItemStackOutOfSlot(inventory, 1)
+        list = inventory.list()
+        if (!couldMove)
+            return $multi(undefined, `Unable to move itemstack ${tableToString(list[1])} out of slot 1`)
     }
     
-    if (!moveItemStackOutOfSlot(inventory, 1)) {
-        return false
-    }
-    
-    if (moveItem(inventory, targetSlot, 1) === 0) {
-        return null
+    if (moveItemWithinInventory(inventory, targetSlot, 1) === 0) {
+        return $multi(undefined, "Number of items moved = 0")
     } else {
-        return !list[targetSlot] && !!list[1];
+        list = inventory.list()
+        if (list[targetSlot]) {
+            return $multi(undefined, "Stuff still in old slot " + targetSlot)
+        }
+        if (!list[0]) {
+            return $multi(undefined, "Nothing in slot 1 after operation")
+        }
     }
-}
-
-export namespace TurtleInventoryUtils {
-    /**
-     * NOTE: Only stable with vanilla inventories
-     * @param face
-     * @param slot
-     */
-    export function extractItemFromSlot(face: string, slot: number): boolean {
-        const inv = getInventory(face)
-        if (!inv)
-            return false
-        
-        if (!moveItemStackToSlotOne(inv, slot))
-            return false
-        
-        return !!turtle.suck()
-    }
+    return $multi(true)
 }
