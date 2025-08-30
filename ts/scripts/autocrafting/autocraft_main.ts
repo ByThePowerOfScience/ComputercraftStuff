@@ -68,7 +68,9 @@ export function craftRecipe(rootRequest: NonEmptyItemStack, inventories: Invento
             
             // actually craft the thing
             actuallyCraftRecipe(currentBill)
-            for (let i of $range(1, 16)) {
+            const numStacksProduced = math.ceil((currentBill.recipe.output.quantity * currentBill.times) / 64)
+            
+            for (let i of $range(turtle.getSelectedSlot(),  turtle.getSelectedSlot() + numStacksProduced - 1)) {
                 turtle.select(i)
                 turtle.dropDown()
             }
