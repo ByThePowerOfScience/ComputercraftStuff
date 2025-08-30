@@ -534,14 +534,19 @@ declare type ItemDetail = SlotDetail & {
  */
 declare type LuaIndex = number
 
+/**
+ * An array that TSTL does NOT automatically adjust the index for.
+ */
+declare type LuaArray<T> = Record<LuaIndex, T>
+
 /** @noSelf */
 declare interface InventoryPeripheral extends IPeripheral {
     size(): number;
-    list(): {[index: LuaIndex]: SlotDetail};
+    list(): LuaArray<SlotDetail>;
     getItemDetail(slot: LuaIndex): ItemDetail|undefined;
     getItemLimit(slot: LuaIndex): number;
-    pushItems(to: LuaIndex, slot: LuaIndex, limit?: number, toSlot?: LuaIndex): number;
-    pullItems(from: LuaIndex, slot: LuaIndex, limit?: number, fromSlot?: LuaIndex): number;
+    pushItems(to: string, slot: LuaIndex, limit?: number, toSlot?: LuaIndex): number;
+    pullItems(from: string, slot: LuaIndex, limit?: number, fromSlot?: LuaIndex): number;
 }
 /** @noSelf **/
 declare namespace peripheral {

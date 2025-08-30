@@ -77,12 +77,12 @@ export function isSlotEmpty(invList: {[idx: number] : SlotDetail}, slot: number)
  * @param onlyAfterSlot Whether the item should only be placed into slots located AFTER that slot. If false (default), the item can be placed in any slot from [1, targetSlot) + (targetSlot, containerSize]
  * @return if the stack was able to be moved out of the target slot
  */
-export function moveItemStackOutOfSlot(inventory: InventoryPeripheral, targetSlot: number, onlyAfterSlot: boolean = false): boolean {
+export function moveItemStackOutOfSlot(inventory: InventoryPeripheral, targetSlot: number, onlyAfterSlot: boolean = false): LuaMultiReturn<[boolean] | [undefined, string]>{
     const list = inventory.list()
     
     const targetItem = list[targetSlot]
     if (!targetItem)
-        return false
+        return $multi(undefined, "no item in target slot " + targetSlot)
     
     // find valid slot that it can merge into
     for (let [currentSlot, currentItem] of pairs(list)) {
@@ -97,7 +97,7 @@ export function moveItemStackOutOfSlot(inventory: InventoryPeripheral, targetSlo
                 if (!isSlotEmpty(list, targetSlot))
                     continue
                 else
-                    return true
+                    return $multi(true)
             }
         }
     }
@@ -106,16 +106,19 @@ export function moveItemStackOutOfSlot(inventory: InventoryPeripheral, targetSlo
     const emptySlot = findFirstEmptySlot(inventory)
     if (emptySlot) {
         moveItemWithinInventory(inventory, targetSlot, emptySlot)
-        return !list[targetSlot]
+        if (!inventory.list()[targetSlot])
+            return $multi(true)
+        else
+            return $multi(undefined, "Item still in target slot after moving to empty slot")
     } else {
-        return false
+        return $multi(undefined, "No empty slot found")
     }
 }
 
 /**
  * Find the first empty slot index in the inventory, or else null
  */
-export function findFirstEmptySlot(inventory: InventoryPeripheral): number | null {
+export function findFirstEmptySlot(inventory: InventoryPeripheral): LuaIndex | null {
     const list = inventory.list()
     const size = inventory.size()
     
@@ -127,8 +130,6 @@ export function findFirstEmptySlot(inventory: InventoryPeripheral): number | nul
     return null
 }
 
-
-type LuaIndex = number
 
 /**
  * Does two things:
@@ -143,13 +144,13 @@ export function moveItemStackToSlotOne(inventory: InventoryPeripheral, targetSlo
     if (targetSlot == 1)
         return $multi(true)
     
-    let list = inventory.list()
+    let list: LuaArray<SlotDetail> = inventory.list()
     
-    if (list[1]) {
-        const couldMove = moveItemStackOutOfSlot(inventory, 1)
-        list = inventory.list()
+    if (list[1] !== undefined) {
+        const [couldMove, err] = moveItemStackOutOfSlot(inventory, 1)
+        // list = inventory.list()
         if (!couldMove)
-            return $multi(undefined, `Unable to move itemstack ${tableToString(list[1])} out of slot 1`)
+            return $multi(undefined, `Unable to move itemstack ${tableToString(list[1])} out of slot 1. Caused by: '${err}'`)
     }
     
     if (moveItemWithinInventory(inventory, targetSlot, 1) === 0) {
@@ -159,7 +160,7 @@ export function moveItemStackToSlotOne(inventory: InventoryPeripheral, targetSlo
         if (list[targetSlot]) {
             return $multi(undefined, "Stuff still in old slot " + targetSlot)
         }
-        if (!list[0]) {
+        if (!list[1]) {
             return $multi(undefined, "Nothing in slot 1 after operation")
         }
     }
