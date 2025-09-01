@@ -51,6 +51,33 @@ export function findFirstIndexOfItem(inv: InventoryPeripheral, itemName: string)
 }
 
 /**
+ *
+ * @param inv
+ * @param itemName
+ * @param amount
+ * @param targetInv
+ * @param targetSlot
+ * @return amount successfully extracted from this container
+ */
+export function extractItemByName(inv: InventoryPeripheral, itemName: string, amount: number, targetInv: string, targetSlot?: number): number {
+    print(`ExtractItemByName: [inv=${peripheral.getName(inv)},itemName=${itemName},amount=${amount},targetInv=${targetInv},targetSlot=${targetSlot}]`)
+    const amtRequested = amount
+    
+    for (let [slot, item] of pairs(inv.list())) {
+        if (item.name === itemName) {
+            const oldamt = amount
+            amount -= inv.pushItems(targetInv, slot, amount, targetSlot)
+            if (oldamt !== amount) {
+                print(`Pushed ${oldamt - amount} from ${peripheral.getName(inv)} slot ${slot} to ${targetInv} slot ${targetSlot}`)
+            }
+            if (amount <= 0)
+                return amtRequested
+        }
+    }
+    return amtRequested - amount
+}
+
+/**
  * Moves an item within this inventory.
  *
  * @param inventory The inventory acted upon

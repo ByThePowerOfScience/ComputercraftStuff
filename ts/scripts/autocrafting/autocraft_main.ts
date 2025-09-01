@@ -1,14 +1,17 @@
 import {
     CraftingRecipe,
-    CraftingRequest,
-    InventoryAccess,
-    ItemStack,
     NonEmptyItemStack,
     itemNotEmpty,
     RecipeBill
 } from "./autocraft_types";
-import {findRecipe, findRecipeOrThrow} from "./autocraft_utils";
-import {countItem, getInventory, getInventoryOrThrow, moveItemStackToSlotOne} from "../../libs/itemlib";
+import {countItem, getInventory, getInventoryOrThrow} from "../../libs/itemlib";
+import {getCraftingBuffer} from "./autocraft_utils";
+import {Crafters} from "./networking/rednet";
+import {
+    AskForItemPacket_Request,
+    CraftingBufferPlz_Request,
+    EmptyMyInventoryPacket_Request
+} from "./networking/packets";
 
 
 const craftFromInv = (peripheral.find("workbench")[0] as { craft(quantity?: number): LuaMultiReturn<[true, undefined] | [false, string]>;}).craft
@@ -16,17 +19,15 @@ const craftFromInv = (peripheral.find("workbench")[0] as { craft(quantity?: numb
 /**
  * Will be run by a crafty turtle, which has an inventory to be used as a crafting buffer on its "bottom" side.
  * @param rootRequest The recipe to craft
- * @param inventories The inventory containing all of the items.
- * @param bufferChest The name of the chest to be used for holding the intermediate items and ingredients
  */
-export function craftRecipe(rootRequest: NonEmptyItemStack, inventories: InventoryAccess, bufferChest: InventoryPeripheral) {
+export function craftRecipe(rootRequest: NonEmptyItemStack) {
     const recipeStack = new Stack<RecipeBill>()
     
     recipeStack.push(new RecipeBill(rootRequest.name, rootRequest.quantity))
+    print(recipeStack.peek()!.toString())
     
     // main crafting loop
     while (recipeStack.hasNext()) {
-        // tracks if we've already pushed this recipe back onto the stack
         const currentBill = recipeStack.peek()!
         
         const recipe = currentBill.recipe
@@ -44,10 +45,10 @@ export function craftRecipe(rootRequest: NonEmptyItemStack, inventories: Invento
         for (let [itemName, itemAmtNeeded] of pairs(itemAmountsByType)) {
             itemAmtNeeded *= currentBill.times
             print("Need " + itemAmtNeeded + " '" + itemName + "'s for recipe")
-            const inBuffer = countItem(craftingBufferChest, itemName)
+            const inBuffer = countItem(craftingBufferChest_wrapped, itemName)
             print("Have " + inBuffer + " in buffer")
             itemAmtNeeded -= inBuffer
-            const amtLeftToCraft = pullItemsToBuffer(itemName, itemAmtNeeded, inventories, bufferChest)
+            const amtLeftToCraft = pullItemsToBuffer(itemName, itemAmtNeeded, craftingBufferChest)
             
             if (amtLeftToCraft > 0) {
                 needToCraft.push({name: itemName, quantity: amtLeftToCraft})
@@ -58,31 +59,35 @@ export function craftRecipe(rootRequest: NonEmptyItemStack, inventories: Invento
         if (dontHaveEnoughIngredients) {
             for (let {name, quantity} of needToCraft) {
                 print(`Not enough ${name} in storage, still need ${quantity}`)
-                // push this recipe back on to the stack since we can't craft it yet
                 
                 recipeStack.push(new RecipeBill(name, quantity))
             }
         } else {
             
             recipeStack.pop() // remove this recipe from the stack
-            
             // actually craft the thing
             actuallyCraftRecipe(currentBill)
-            const numStacksProduced = math.ceil((currentBill.recipe.output.quantity * currentBill.times) / 64)
-            
-            for (let i of $range(turtle.getSelectedSlot(),  turtle.getSelectedSlot() + numStacksProduced - 1)) {
-                turtle.select(i)
-                turtle.dropDown()
-            }
-            turtle.select(1)
         }
     }
 }
 
-
+const TURTLE_INV_SIZE = 16
 
 
 function actuallyCraftRecipe(request: RecipeBill) {
+    const recipe = request.recipe
+    const stackabilityOfIngredients = recipe.inputs.flatMap(it => it).filter(it => !it.isEmpty).map(it => getStackability(it.name!))
+    
+    const minimumStackability = math.min(stackabilityOfIngredients[0], ...stackabilityOfIngredients.slice(1))
+    const numTimesToRun = math.ceil(request.times / minimumStackability)
+    
+    for (let _ of $range(1, numTimesToRun)) {
+        actuallyActuallyCraftRecipe({ recipe: request.recipe, times: math.min(request.times, minimumStackability) })
+    }
+}
+
+function actuallyActuallyCraftRecipe(request: RecipeBill) {
+    print(`Running ${request.recipe.output.name} ${request.times} times.`)
     const recipe = request.recipe
     for (let row = 0; row < 3; row++) {
         for (let col = 0; col < 3; col++) {
@@ -101,30 +106,28 @@ function actuallyCraftRecipe(request: RecipeBill) {
     if (!wasSuccessful) {
         throw "Error crafting " + recipe.output.name + "; error=\"" + errorMessage + "\""
     }
+    const numStacksProduced = math.ceil((request.recipe.output.quantity * request.times) / getStackability(request.recipe.output.name)) // TODO figure out how to get the max stack size of the given item...
+    
+    const slotsWithItems: [number, number][] = []
+    let count: number
+    for (let i of $range(1, 16)) {
+        count = turtle.getItemCount(i)
+        if (count > 0) {
+            slotsWithItems.push([i, count])
+        }
+    }
+    Crafters.emptyInventoryIntoStorage(new EmptyMyInventoryPacket_Request(slotsWithItems, craftingBufferChest))
+    turtle.select(1)
 }
 
-const craftingBufferChest = getInventory("bottom")!
+const craftingBufferChest = getCraftingBuffer()
+const craftingBufferChest_wrapped = getInventoryOrThrow(craftingBufferChest)
 
 /**
  * Extract the item from buffer chest to the turtle
  */
 export function takeFromBuffer(itemName: string, amount: number, targetSlot: number): number {
-    turtle.select(targetSlot)
-    for (let [slot, item] of pairs(craftingBufferChest.list())) {
-        if (item && item.name == itemName) {
-            print(`takeFromBuffer: item ${itemName} in slot ${slot}`)
-            if (slot != 1) {
-                const [couldMove, err] = moveItemStackToSlotOne(craftingBufferChest, slot)
-                if (!couldMove)
-                    throw err
-            }
-            turtle.suckDown(amount)
-            amount -= turtle.getItemCount(targetSlot)
-            if (amount <= 0)
-                return 0
-        }
-    }
-    return amount
+    return amount - Crafters.requestItem(new AskForItemPacket_Request(itemName, amount, craftingBufferChest, targetSlot))
 }
 
 
@@ -133,26 +136,11 @@ export function takeFromBuffer(itemName: string, amount: number, targetSlot: num
  *
  * @return amount unsatisfied by this call
  */
-export function pullItemsToBuffer(itemName: string, amountNeeded: number, storage: InventoryAccess, craftingBuffer: InventoryPeripheral): number {
+export function pullItemsToBuffer(itemName: string, amountNeeded: number, craftingBuffer: string): number {
     if (amountNeeded <= 0)
         return 0
     
-    for (let invName of storage.inventories) {
-        const wrapped = getInventoryOrThrow(invName)
-        
-        for (let [slot, item] of pairs(wrapped.list())) {
-            if (item && item.name == itemName) {
-                amountNeeded -= craftingBuffer.pullItems(invName, slot, amountNeeded)
-                if (amountNeeded <= 0) {
-                    if (amountNeeded < 0)
-                        printError("amount needed less than zero after extracting from " + invName)
-                    return 0
-                }
-            }
-        }
-    }
-    
-    return amountNeeded
+    return amountNeeded - Crafters.requestItemToCraftingBuffer(new CraftingBufferPlz_Request(craftingBuffer, itemName, amountNeeded))[0]
 }
 
 
@@ -210,4 +198,30 @@ class StackNode<T> {
     ) {}
     
     public next?: StackNode<T>
+}
+
+const unstackables = [
+    "minecraft:bow",
+    "sword"
+]
+
+const weirdStacks = {
+    16: [
+        "minecraft:ender_pearl",
+        "minecraft:ender_eye"
+    ]
+}
+
+function getStackability(name: string): number {
+    if (unstackables.find(it => name.includes(it)) !== undefined) {
+        return 1
+    } else {
+        for (let [k, v] of pairs(weirdStacks)) {
+            if (v.find(it => name.includes(it)) !== undefined) {
+                return k
+            }
+        }
+        
+        return 64
+    }
 }

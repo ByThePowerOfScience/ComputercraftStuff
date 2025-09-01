@@ -1,4 +1,5 @@
 import {CraftingRecipe} from "./autocraft_types";
+import {getInventoryOrThrow} from "../../libs/itemlib";
 
 export function loadJson(path: string): any | undefined {
     const [file, errorMsg] = io.open(path, "r")
@@ -54,4 +55,13 @@ export function writeRecipeToFile(recipe: CraftingRecipe, force: boolean = false
         throw err
     file.close()
     return path
+}
+
+export function getPatternTable(): string {
+    return settings.get("autocrafting.patterntable")
+}
+
+
+export function getCraftingBuffer(): string {
+    return settings.get("autocrafting.craftingbuffer")
 }

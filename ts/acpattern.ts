@@ -1,5 +1,5 @@
 import {CraftingRecipe, ItemStack, NonEmptyItemStack, RecipeGrid} from "./scripts/autocrafting/autocraft_types";
-import {getRecipeJsonPath, writeRecipeToFile} from "./scripts/autocrafting/autocraft_utils";
+import {getPatternTable, getRecipeJsonPath, writeRecipeToFile} from "./scripts/autocrafting/autocraft_utils";
 import {getInventoryOrThrow} from "./libs/itemlib";
 
 function createFromWorkbench(inventory: string): RecipeGrid {
@@ -23,7 +23,7 @@ function createFromWorkbench(inventory: string): RecipeGrid {
 
 const args = [...$vararg]
 
-const inv = "top"
+const inv = getPatternTable()
 const recipeOutput = args[0]
 const amount = tonumber(args[1]) || 1
 
